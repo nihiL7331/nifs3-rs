@@ -221,3 +221,75 @@ impl TridiagMat {
         res
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const EPS: f64 = 1e-10;
+
+    fn assert_approx(a: f64, b: f64) {
+        assert!((a - b).abs() < EPS, "expected {b}, got {a}");
+    }
+
+    fn assert_vec_approx(a: &[f64], b: &[f64]) {
+        assert_eq!(a.len(), b.len(), "size mismatch between two vectors");
+
+        for (i, (&x, &y)) in a.iter().zip(b.iter()).enumerate() {
+            assert!(
+                (x - y).abs() < EPS,
+                "mismatch at index {i}: expected {y}, got {x}"
+            );
+        }
+    }
+
+    #[test]
+    fn vec2_basic() {
+        let a = Vec2::new(1.0, 2.0);
+        let b = Vec2::new(4.0, 6.0);
+        assert_approx(a.dist_sq(b), 25.0);
+        assert_approx(a.dist(b), 5.0);
+        assert_eq!(a + b, Vec2::new(5.0, 8.0));
+        assert_eq!(2.0 * a, a * 2.0);
+    }
+
+    #[test]
+    fn tridiag_empty_and_single() {
+        let empty = TridiagMat::new(vec![], vec![], vec![]);
+        assert_eq!(empty.solve(&[]), vec![]);
+
+        let single = TridiagMat::new(vec![], vec![4.0], vec![]);
+        assert_eq!(single.solve(&[10.0]), &[2.5]);
+    }
+
+    #[test]
+    fn tridiag_2x2() {
+        // | 2 1 | | x0 | = | 5 |
+        // | 1 3 | | x1 | = | 5 |
+        //
+        // => x = [2, 1]
+        let m = TridiagMat::new(vec![1.0], vec![2.0, 3.0], vec![1.0]);
+        let rhs = vec![5.0, 5.0];
+        let x = m.solve(&rhs);
+        assert_vec_approx(&x, &[2.0, 1.0]);
+        assert_vec_approx(&m.mul_vec(&x), &rhs);
+    }
+
+    #[test]
+    fn tridiag_5x5() {
+        let m = TridiagMat::new(
+            vec![1.0, 0.5, 2.0, 1.5],
+            vec![4.0, 5.0, 6.0, 7.0, 4.0],
+            vec![0.5, 1.0, 1.5, 1.0],
+        );
+        let rhs = vec![1.0, -2.0, 3.0, 0.5, 4.0];
+        let x = m.solve(&rhs);
+        assert_vec_approx(&m.mul_vec(&x), &rhs);
+    }
+
+    #[test]
+    #[should_panic]
+    fn tridiag_mismatched_dims() {
+        let _ = TridiagMat::new(vec![1.0], vec![2.0, 3.0, 4.0], vec![1.0, 1.0]);
+    }
+}
